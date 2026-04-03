@@ -35,8 +35,17 @@ export type Product = {
   // categoryId — ID категорії (не вкладений об'єкт, а лише число)
   // Сервер сам розширить це до повного об'єкта category у відповіді
   categoryId?: number;
-  images?: Array<string>;
 };
+
+export interface IProduct {
+  title?: string;
+  price?: number;
+  description?: string;
+  // categoryId — ID категорії (не вкладений об'єкт, а лише число)
+  // Сервер сам розширить це до повного об'єкта category у відповіді
+  categoryId?: number;
+  images?: Array<string>;
+}
 
 /**
  * ProductResponse — відповідь сервера після POST /products (створення).

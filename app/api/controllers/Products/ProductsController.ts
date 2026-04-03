@@ -16,10 +16,10 @@
  * фільтрації (?title=...&price=...) тощо, і тести залишаться чистими.
  */
 
-import { APIRequestContext, APIResponse } from '@playwright/test';
-import { Product, ProductResponse, ProductUpdated } from '../types/Products';
+import { Product, ProductResponse, ProductUpdated } from './Products';
+import { BaseController } from '../BaseController';
 
-export class ProductsController {
+export class ProductsController extends BaseController {
   /**
    * `request` — об'єкт Playwright для виконання HTTP-запитів.
    * Передається з тесту через конструктор, щоб контролер працював
@@ -28,7 +28,6 @@ export class ProductsController {
    * ПОРАДА: Ніколи не створюй `request.newContext()` всередині контролера —
    * це створить ізольований контекст без налаштувань проєкту (baseURL, headers).
    */
-  request: APIRequestContext;
 
   /**
    * `endpoint` — базовий шлях до ресурсу.
@@ -46,9 +45,6 @@ export class ProductsController {
    * ззовні, а не створюється всередині. Завдяки цьому легко підмінити
    * контекст у тесті (наприклад, авторизований vs неавторизований).
    */
-  constructor(request: APIRequestContext) {
-    this.request = request;
-  }
 
   // ─── CRUD методи ────────────────────────────────────────────────────────────
 
@@ -64,30 +60,26 @@ export class ProductsController {
    * Альтернатива — розділити на два методи: `createProduct` і `createProductExpectError`.
    * Це більш явно і не потребує type assertion (as SuccessProductResponse) у тестах.
    */
-  async createProduct(
-    productData: Product,
-    options: { isErrorExpected: boolean } = { isErrorExpected: false },
-  ) {
+  async createProduct(productData: Product) {
     const response = await this.request.post(this.endpoint, {
       data: productData,
-      // failOnStatusCode: false — не кидаємо помилку автоматично,
-      // бо хочемо самі перевірити статус через expect(response.status()).toBe(...)
-      failOnStatusCode: false,
+      failOnStatusCode: true,
     });
-
-    if (options.isErrorExpected === true) {
-      return response;
-    }
 
     const json = await response.json();
     const id = json.id;
 
-    // Повертаємо об'єкт з трьома значеннями, щоб тест міг взяти те що йому потрібно:
-    // const { id } = await controller.createProduct(data)       — якщо потрібен лише id
-    // const { response, json } = await controller.createProduct(data) — якщо потрібна відповідь
     return { response, json, id };
   }
 
+  async createProductWithError(productData: Product) {
+    const response = await this.request.post(this.endpoint, {
+      data: productData,
+      failOnStatusCode: false,
+    });
+
+    return response;
+  }
   /**
    * getProducts — GET /api/v1/products
    *
@@ -143,19 +135,11 @@ export class ProductsController {
    * ПОРАДА: Додай сюди окремий метод `patchProduct` з `this.request.patch(...)`,
    * щоб тести для часткового оновлення були так само чистими.
    */
-  async updateProduct(
-    id: number,
-    productData: Product,
-    options: { isErrorExpected: boolean } = { isErrorExpected: false },
-  ) {
+  async updateProduct(id: number, productData: Product) {
     const response = await this.request.put(`${this.endpoint}/${id}`, {
       data: productData,
       failOnStatusCode: false,
     });
-
-    if (options.isErrorExpected === true) {
-      return response;
-    }
 
     const json = (await response.json()) as ProductUpdated;
 
@@ -178,19 +162,3 @@ export class ProductsController {
     return response;
   }
 }
-
-/**
- * SuccessProductResponse — тип відповіді для успішних операцій.
- *
- * Використовується у тестах для type assertion:
- *   const { id } = (await controller.createProduct(data)) as SuccessProductResponse;
- *
- * ПОРАДА: Цей тип є компромісом через те, що createProduct/updateProduct
- * повертають union type (response | { response, json, id }).
- * Якщо розділити методи на "happy path" і "error path" — цей тип не знадобиться.
- */
-export type SuccessProductResponse = {
-  response: APIResponse;
-  json: ProductResponse | ProductUpdated;
-  id: number;
-};

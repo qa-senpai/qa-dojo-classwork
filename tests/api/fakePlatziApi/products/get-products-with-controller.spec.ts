@@ -1,15 +1,15 @@
-import { test, expect, APIResponse } from '@playwright/test';
+import { expect, APIResponse } from '@playwright/test';
+import { test } from './controllers.fixtures';
 import {
   ProductsController,
   SuccessProductResponse,
-} from '../../../../app/api/controllers/ProductsController';
-import { productsSchema } from '../../../../app/api/schemas/products.schema';
-import { Product } from '../../../../app/api/types/Products';
+} from '../../../../app/api/controllers/Products/ProductsController';
+import { Product } from '../../../../app/api/controllers/Products/Products';
+import { ProductBuilder } from '../../../../app/api/controllers/Products/ProductsBuilder';
 
 test.describe('Products API CRUD Operations', () => {
-  test('should follow products schema', async ({ request }) => {
+  test('should follow products schema', async ({ productsController }) => {
     // Arrange
-    const productsController = new ProductsController(request);
 
     // Act
     const response = await productsController.getProducts();
@@ -24,7 +24,36 @@ test.describe('Products API CRUD Operations', () => {
     // expect(data).toHaveProperty('description');
   });
 
-  test('create product, should be created', async ({ request }) => {
+  test('create product, should be created', async ({
+    productsController,
+    categoriesController,
+  }) => {
+    // Arrange
+    const category = await categoriesController.createCategory({
+      image: 'https://i.imgur.com/1twoaDy.jpeg',
+      name: 'test',
+    });
+
+    const product = new ProductBuilder()
+      .withTitle('Test Product1' + Math.floor(Math.random() * 1000))
+      .withPrice(29.99)
+      .withDescription('A test product for API testing')
+      .withCategoryId(category.id)
+      .withImages(['https://i.imgur.com/1twoaDy.jpeg'])
+      .build();
+
+    // Act
+    const { json } = await productsController.createProduct(product);
+
+    // Assert
+    await test.step('Assertions', async () => {
+      expect(json).toHaveProperty('title', product.title);
+      expect(json).toHaveProperty('price', product.price);
+      expect(json).toHaveProperty('description', product.description);
+    });
+  });
+
+  test('create product, with error', async ({ request }) => {
     // Arrange
     const productsController = new ProductsController(request);
 
@@ -37,18 +66,12 @@ test.describe('Products API CRUD Operations', () => {
     };
 
     // Act
-    const { response } = (await productsController.createProduct(
-      productData,
-    )) as SuccessProductResponse;
+    const response =
+      await productsController.createProductWithError(productData);
 
     // Assert
     await test.step('Assertions', async () => {
-      expect(response.status()).toBe(201);
-
-      const json = await response.json();
-      expect(json).toHaveProperty('title', productData.title);
-      expect(json).toHaveProperty('price', productData.price);
-      expect(json).toHaveProperty('description', productData.description);
+      expect(response.status()).toBe(404);
     });
   });
 
